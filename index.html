@@ -1,0 +1,116 @@
+<!DOCTYPE html><html><head><meta charset='UTF-8'><title>Thermopads Calculator Operator</title>
+<style>
+body{font-family:Segoe UI,Arial;background:#eef2f7;margin:0} .header{background:#0b3d91;color:#fff;padding:15px;text-align:center;font-size:24px}
+.container{padding:15px} .card{background:#fff;padding:15px;border-radius:10px;margin-bottom:15px}
+input,select{width:100%;padding:8px;box-sizing:border-box} table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #ccc;padding:8px} th{background:#0b3d91;color:white}
+.btn{padding:10px 15px;margin:5px;border:none;border-radius:6px;color:#fff} .g{background:#198754} .b{background:#0d6efd} .o{background:#fd7e14}
+</style><script src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'></script></head><body>
+<div class='header'>THERMOPADS COILING PITCH CALCULATOR <button class='btn b' style='float:right' onclick='adminLogin()'>⚙ Admin</button></div>
+<div class='container'>
+<div class='card'>
+<input id='search' placeholder='Search Conductor Construction' onkeyup='filterList()'>
+<select id='conductor'><option value=''>-- Select Conductor Construction --</option></select>
+</div>
+<div class='card'>
+<label>Yarn / Bundle Diameter</label><input id='yarn' value='0.714' readonly>
+<label>Actual 1 Meter Resistance (Ω/m)</label><input id='actual' type='number' step='any'>
+<label>Heating Wire Diameter (mm)</label><input id='wire'>
+</div>
+<div class='card'><table><tr><th>Mat Size</th><th>Cold Lead Length</th><th>TD-No</th></tr>
+<tr><td><input id='mat'></td><td><input id='cold'></td><td><input id='td'></td></tr></table></div>
+<div class='card'><table id='tbl'><thead><tr><th>Zone</th><th>Zone Length</th><th>Resistance</th><th>Final Pitch</th></tr></thead><tbody></tbody></table>
+<button class='btn g' onclick='calculate()'>CALCULATE ALL PITCHES</button>
+<button class='btn o' onclick='resetData()'>RESET</button>
+<button class='btn b' onclick='exportCSV()'>EXPORT EXCEL</button>
+<div id="adminPanel" class="card" style="display:none">
+<h3>Admin Panel</h3>
+<button class='btn g' onclick='unlockYarn()'>Unlock Yarn Diameter</button>
+<input type='file' id='excelUpload' accept='.xlsx,.xls'>
+<button class='btn b' onclick='replaceJson()'>Upload / Replace Excel</button>
+<button class='btn o' onclick='generateHTML()'>Generate New Operator HTML</button>
+</div></div></div>
+<script>
+const conductorData=[
+  {"wire": 0.173, "conductor": "1x0.173  Al\"30\u00a9", "mat": "515 x 1116", "cold": 1.5, "td": "12-29", "zones": [{"zone": "Z1", "length": 4436, "resistance": 40.46475657269735}, {"zone": "Z2", "length": 1331, "resistance": 8.27167124285789}, {"zone": "Z3", "length": 2363, "resistance": 14.18095661413848}, {"zone": "Z4", "length": 962, "resistance": 7.312724643623168}, {"zone": "Z5", "length": 4775, "resistance": 40.373084126404414}]},
+  {"wire": 0.213, "conductor": "1x0.213 Al\"95 \u00a9", "mat": "515 x 968", "cold": 1.35, "td": "12-29", "zones": [{"zone": "Z1", "length": 3862, "resistance": 47.44101916592258}, {"zone": "Z2", "length": 1330, "resistance": 12.563858145529586}, {"zone": "Z3", "length": 2012, "resistance": 16.838349990542}, {"zone": "Z4", "length": 990, "resistance": 10.056115076818115}, {"zone": "Z5", "length": 4141, "resistance": 45.95992853831483}]},
+  {"wire": 0.198, "conductor": "1x0.198 AL\"95\u00a9", "mat": "515 x 820", "cold": 1.25, "td": "12-29", "zones": [{"zone": "Z1", "length": 3084, "resistance": 57.13658958418314}, {"zone": "Z2", "length": 867, "resistance": 12.850174622434963}, {"zone": "Z3", "length": 1659, "resistance": 21.600527216097817}, {"zone": "Z4", "length": 679, "resistance": 11.321715270718002}, {"zone": "Z5", "length": 3298, "resistance": 56.60358441563996}]},
+  {"wire": 0.165, "conductor": "1x0.165AL\"95\u00a9", "mat": "515 x 672", "cold": 1.1, "td": "12-29", "zones": [{"zone": "Z1", "length": 2298, "resistance": 72.42137616806401}, {"zone": "Z2", "length": 835, "resistance": 18.460771680999997}, {"zone": "Z3", "length": 1305, "resistance": 27.278126647199997}, {"zone": "Z4", "length": 387, "resistance": 12.040724284776003}, {"zone": "Z5", "length": 2444, "resistance": 70.73500427136}]},
+  {"wire": 0.2, "conductor": "1x0.200 Adv\u00a9", "mat": "515 x 524", "cold": 0.95, "td": "12-29", "zones": [{"zone": "Z1", "length": 1724, "resistance": 100.02044552243767}, {"zone": "Z2", "length": 835, "resistance": 30.398470236108036}, {"zone": "Z3", "length": 1043, "resistance": 34.79394529637119}, {"zone": "Z4", "length": 404, "resistance": 21.75108194414626}, {"zone": "Z5", "length": 1811, "resistance": 88.51968974109973}]},
+  {"wire": 0.173, "conductor": "1x0.173 NiCr \u00a9", "mat": "423 x 290", "cold": 1.2, "td": "12-43", "zones": [{"zone": "Z1", "length": 764, "resistance": 100.32}, {"zone": "Z2", "length": 959, "resistance": 147.84}, {"zone": "Z3", "length": 1332, "resistance": 279.84}]},
+  {"wire": 0.173, "conductor": "1x0.173 Adv \u00a9", "mat": "423 x 364", "cold": 1.3, "td": "12-43", "zones": [{"zone": "Z1", "length": 1005, "resistance": 75.53583989437135}, {"zone": "Z2", "length": 1035, "resistance": 98.58067240451855}, {"zone": "Z3", "length": 1650, "resistance": 192.04027091789328}]},
+  {"wire": 0.2, "conductor": "1x0.200 Adv \u00a9", "mat": "423 x 438", "cold": 1.35, "td": "12-43", "zones": [{"zone": "Z1", "length": 1233, "resistance": 54.391018005540175}, {"zone": "Z2", "length": 1305, "resistance": 76.87263878116345}, {"zone": "Z3", "length": 2172, "resistance": 143.59228753462605}]},
+  {"wire": 0.149, "conductor": "2x0.149 Adv \u00a9", "mat": "423 x 512", "cold": 1.45, "td": "12-43", "zones": [{"zone": "Z1", "length": 1480, "resistance": 43.80951745099379}, {"zone": "Z2", "length": 1774, "resistance": 61.69095314527696}, {"zone": "Z3", "length": 2746, "resistance": 110.86490130455569}]},
+  {"wire": 0.187, "conductor": "2x0.187\nAdv\u00a9", "mat": "423 x 660", "cold": 1.6, "td": "12-43", "zones": [{"zone": "Z1", "length": 2200, "resistance": 36.39875933473684}, {"zone": "Z2", "length": 3038, "resistance": 49.27777883730378}, {"zone": "Z3", "length": 3372, "resistance": 97.98234886618651}]},
+  {"wire": 0.165, "conductor": "2x0.165 Al\"95\u00a9", "mat": "304 x 1390", "cold": 2.2, "td": "12-47", "zones": [{"zone": "Z1", "length": 1301, "resistance": 23.977181440443214}, {"zone": "Z2", "length": 1266, "resistance": 19.866807479224377}, {"zone": "Z3", "length": 2612, "resistance": 31.512867036011084}, {"zone": "Z4", "length": 1540, "resistance": 14.386308864265928}, {"zone": "Z5", "length": 2315, "resistance": 21.23693213296399}, {"zone": "Z6", "length": 2107, "resistance": 19.181745152354573}]},
+  {"wire": 0.149, "conductor": "2x0.149 Al\"95\u00a9", "mat": "304 x 1280", "cold": 1.8020000000000003, "td": "12-46", "zones": [{"zone": "Z1", "length": 1560, "resistance": 16.630084348098748}, {"zone": "Z2", "length": 1580, "resistance": 20.361078839106575}, {"zone": "Z3", "length": 1960, "resistance": 23.557269035724385}, {"zone": "Z4", "length": 2680, "resistance": 35.58709259023432}, {"zone": "Z5", "length": 1290, "resistance": 18.229359273701}, {"zone": "Z6", "length": 1370, "resistance": 22.83765050467354}]},
+  {"wire": 0.165, "conductor": "2x0.165 Al\"95\u00a9", "mat": "304 x 1500", "cold": 2, "td": "12-46", "zones": [{"zone": "Z1", "length": 1980, "resistance": 17.082984377989163}, {"zone": "Z2", "length": 2140, "resistance": 21.029745556780743}, {"zone": "Z3", "length": 1690, "resistance": 15.7691714980338}, {"zone": "Z4", "length": 3670, "resistance": 39.10360926473324}, {"zone": "Z5", "length": 1290, "resistance": 15.440192595188117}, {"zone": "Z6", "length": 1370, "resistance": 19.057909160776916}]},
+  {"wire": 0.149, "conductor": "1x0.149 Adv \u00a9", "mat": "423 x 450", "cold": 1.45, "td": "12-48", "zones": [{"zone": "Z1", "length": 1080, "resistance": 103.1500274}, {"zone": "Z2", "length": 1275, "resistance": 144.88128214}, {"zone": "Z3", "length": 1937, "resistance": 275.57289046}]},
+  {"wire": 0.188, "conductor": "1x0.188 Mid \u00a9", "mat": "423 x 719", "cold": 1.7, "td": "12-48", "zones": [{"zone": "Z1", "length": 2232, "resistance": 67.527908}, {"zone": "Z2", "length": 3252, "resistance": 94.68958933333334}, {"zone": "Z3", "length": 3636, "resistance": 179.89197511111112}]},
+  {"wire": 0.187, "conductor": "1x0.187 Al\"95 \u00a9", "mat": "423 x 941", "cold": 1.859, "td": "12-48", "zones": [{"zone": "Z1", "length": 2909, "resistance": 48.843231249999995}, {"zone": "Z2", "length": 4303, "resistance": 68.5041775}, {"zone": "Z3", "length": 4815, "resistance": 129.96009125}]},
+  {"wire": 0.21, "conductor": "1x0.210\nLohm\u00a9", "mat": "382 X 1100", "cold": 0.4, "td": "12-51", "zones": [{"zone": "Z1", "length": 9254, "resistance": 132.25}]},
+  {"wire": 0.13, "conductor": "2x0.130 Adv \u00a9", "mat": "210 x 736", "cold": 0.5, "td": "12-52", "zones": [{"zone": "Z1", "length": 1405, "resistance": 71.88675684177414}, {"zone": "Z2", "length": 1394, "resistance": 112.32305756527211}, {"zone": "Z3", "length": 1485, "resistance": 95.84900912236553}]},
+  {"wire": 0.138, "conductor": "2x0.138 Mid \u00a9", "mat": "210 x 884", "cold": 0.5, "td": "12-52", "zones": [{"zone": "Z1", "length": 1701, "resistance": 53.45104166666666}, {"zone": "Z2", "length": 1690, "resistance": 86.4125173611111}, {"zone": "Z3", "length": 1781, "resistance": 73.94060763888888}]},
+  {"wire": 0.134, "conductor": "2x0.134 AL'95 \u00a9", "mat": "210 x 1180", "cold": 0.5, "td": "12-52", "zones": [{"zone": "Z1", "length": 2293, "resistance": 38.641796875}, {"zone": "Z2", "length": 2282, "resistance": 62.3098974609375}, {"zone": "Z3", "length": 2373, "resistance": 53.6154931640625}]},
+  {"wire": 0.21, "conductor": "1x0.210 Adv\u00a9", "mat": "515 x 524", "cold": 1.3, "td": "12-53", "zones": [{"zone": "Z1", "length": 1022, "resistance": 33.1776565288}, {"zone": "Z2", "length": 824, "resistance": 29.2307280692}, {"zone": "Z3", "length": 1728, "resistance": 97.4909132064}, {"zone": "Z4", "length": 327, "resistance": 20.289400947899995}, {"zone": "Z5", "length": 1709, "resistance": 81.65411147425}]},
+  {"wire": 0.198, "conductor": "1x0.198 AL\"95\u00a9", "mat": "515 x 820", "cold": 1.55, "td": "12-53", "zones": [{"zone": "Z1", "length": 1623, "resistance": 21.632949081134235}, {"zone": "Z2", "length": 845, "resistance": 12.871995052237253}, {"zone": "Z3", "length": 3056, "resistance": 57.08965507479708}, {"zone": "Z4", "length": 590, "resistance": 11.325523553277836}, {"zone": "Z5", "length": 3125, "resistance": 56.60960561914673}]},
+  {"wire": 0.213, "conductor": "1x0.213 Al\"95 \u00a9", "mat": "515 x 968", "cold": 1.7, "td": "12-53", "zones": [{"zone": "Z1", "length": 1948, "resistance": 15.900090326934784}, {"zone": "Z2", "length": 1365, "resistance": 11.657698447844897}, {"zone": "Z3", "length": 3823, "resistance": 45.30050232744753}, {"zone": "Z4", "length": 844, "resistance": 9.070008634641884}, {"zone": "Z5", "length": 3936, "resistance": 42.54613214959141}]},
+  {"wire": 0.187, "conductor": "1x0.187 Adv\u00a9", "mat": "450 X 436", "cold": 1.45, "td": "12-54", "zones": [{"zone": "Z1", "length": 232, "resistance": 20.785348937972675}, {"zone": "Z2", "length": 1290, "resistance": 112.9819855794105}, {"zone": "Z3", "length": 427, "resistance": 33.75899335871015}, {"zone": "Z4", "length": 2030, "resistance": 87.93308967290436}, {"zone": "Z5", "length": 663, "resistance": 57.51125560084204}, {"zone": "Z6", "length": 706, "resistance": 27.090172176567716}]},
+  {"wire": 0.173, "conductor": "1x0.173 Al\"95 \u00a9", "mat": "450 x 696", "cold": 1.6, "td": "12-54", "zones": [{"zone": "Z1", "length": 2750, "resistance": 85.94624967320259}, {"zone": "Z2", "length": 536, "resistance": 14.307894117647056}, {"zone": "Z3", "length": 2793, "resistance": 56.121022222222216}, {"zone": "Z4", "length": 862, "resistance": 23.382491503267968}, {"zone": "Z5", "length": 1108, "resistance": 14.21661568627451}]},
+  {"wire": 0.171, "conductor": "1x0.171 Mid\u00a9", "mat": "450 x 566", "cold": 1.4, "td": "12-55", "zones": [{"zone": "Z1", "length": 1975, "resistance": 100.07989442520777}, {"zone": "Z2", "length": 455, "resistance": 25.514003372576184}, {"zone": "Z3", "length": 2498, "resistance": 83.15713709362882}, {"zone": "Z4", "length": 825, "resistance": 35.25032530470914}, {"zone": "Z5", "length": 1017, "resistance": 26.078204732409972}]},
+  {"wire": 0.187, "conductor": "1x0.187 Al\"95 \u00a9", "mat": "450 x 826", "cold": 1.45, "td": "12-55", "zones": [{"zone": "Z1", "length": 2785, "resistance": 70.41479702407848}, {"zone": "Z2", "length": 635, "resistance": 12.144944914387635}, {"zone": "Z3", "length": 2855, "resistance": 56.13242131956005}, {"zone": "Z4", "length": 863, "resistance": 15.866131758263974}, {"zone": "Z5", "length": 1330, "resistance": 16.004000543400714}]},
+  {"wire": 0.21, "conductor": "1x0.210 Lohm\u00a9", "mat": "450 x 1076", "cold": 1.5, "td": "12-55", "zones": [{"zone": "Z1", "length": 4222, "resistance": 56.057128416897505}, {"zone": "Z2", "length": 652, "resistance": 6.924195299168976}, {"zone": "Z3", "length": 4954, "resistance": 40.55680270221607}, {"zone": "Z4", "length": 1025, "resistance": 10.21966454293629}, {"zone": "Z5", "length": 1812, "resistance": 11.54240486426593}]},
+  {"wire": 0.151, "conductor": "2x0.151 Al\"95\u00a9", "mat": "329 x 1270", "cold": 2.581, "td": "12-56", "zones": [{"zone": "Z1", "length": 1329, "resistance": 19.36067315619806}, {"zone": "Z2", "length": 1406, "resistance": 19.27840059605263}, {"zone": "Z3", "length": 2126, "resistance": 25.00711784390582}, {"zone": "Z4", "length": 2216, "resistance": 24.911990089196678}, {"zone": "Z5", "length": 2134, "resistance": 22.740212351177288}, {"zone": "Z6", "length": 2181, "resistance": 18.870747407825487}]},
+  {"wire": 0.213, "conductor": "1x0.213 Lohm\u00a9", "mat": "329 x 1400", "cold": 2.7039999999999993, "td": "12-56", "zones": [{"zone": "Z1", "length": 1329, "resistance": 15.643453158368413}, {"zone": "Z2", "length": 1407, "resistance": 15.577530344026709}, {"zone": "Z3", "length": 2396, "resistance": 22.851141355784584}, {"zone": "Z4", "length": 2576, "resistance": 22.369550690550152}, {"zone": "Z5", "length": 2576, "resistance": 22.369550690550152}, {"zone": "Z6", "length": 2271, "resistance": 15.914649780809988}]},
+  {"wire": 0.198, "conductor": "1x0.198 Mid \u00a9", "mat": "210 x 884", "cold": 0.6, "td": "12-57", "zones": [{"zone": "Z1", "length": 4668, "resistance": 160.0146017361111}, {"zone": "Z2", "length": 1643, "resistance": 53.78956493055556}]},
+  {"wire": 0.198, "conductor": "1x0.198 AL'95 \u00a9", "mat": "210 x 884", "cold": 0.6, "td": "12-57", "zones": [{"zone": "Z1", "length": 6308, "resistance": 115.67421894531249}, {"zone": "Z2", "length": 2238, "resistance": 38.89779877929687}]},
+  {"wire": 0.173, "conductor": "1x0.173 Adv \u00a9", "mat": "423 x 364", "cold": 1.30, "td": "Sample-1043", "zones": [{"zone": "Z1", "length": 975, "resistance": 76.7136868893344}, {"zone": "Z2", "length": 1167, "resistance": 89.4907662477383}, {"zone": "Z3", "length": 1822, "resistance": 199.977935449166}]},
+  {"wire": 0.193, "conductor": "1x0.193 Mid \u00a9", "mat": "423 x 512", "cold": 1.45, "td": "Sample-1043", "zones": [{"zone": "Z1", "length": 1424, "resistance": 48.7548927253393}, {"zone": "Z2", "length": 1785, "resistance": 63.6798598861575}, {"zone": "Z3", "length": 2754, "resistance": 121.871183461563}]},
+  {"wire": 0.191, "conductor": "1x0.191 Al\"95\u00a9", "mat": "423 x 660", "cold": 1.60, "td": "Sample-1043", "zones": [{"zone": "Z1", "length": 1875, "resistance": 34.6550195752539}, {"zone": "Z2", "length": 2401, "resistance": 44.459022653124}, {"zone": "Z3", "length": 3686, "resistance": 94.4411700215451}]}
+];
+
+let original=null;
+const sel=document.getElementById('conductor');
+conductorData.forEach((d,i)=>sel.add(new Option(d.conductor,i)));
+sel.onchange=loadData;
+
+function loadData(){
+ if(sel.value==='') return clearAll();
+ let d=JSON.parse(JSON.stringify(conductorData[sel.value]));
+ original=d;
+ wire.value=d.wire??''; mat.value=d.mat??''; cold.value=d.cold??''; td.value=d.td??'';
+ let tb=document.querySelector('#tbl tbody'); tb.innerHTML='';
+ d.zones.forEach(z=>tb.innerHTML+=`<tr><td>${z.zone}</td><td><input value="${z.length}"></td><td><input value="${z.resistance}"></td><td><input readonly></td></tr>`);
+}
+
+function calculate(){
+ let yarn=parseFloat(yarnEl.value||0.714);
+ let act=parseFloat(actual.value);
+ let wirev=parseFloat(wire.value);
+ if(isNaN(act)||act<=0){alert('Please enter Actual 1 Meter Resistance');return;}
+ document.querySelectorAll('#tbl tbody tr').forEach(r=>{
+ let zl=parseFloat(r.cells[1].querySelector('input').value);
+ let rr=parseFloat(r.cells[2].querySelector('input').value);
+ if(isNaN(zl)||isNaN(rr)||isNaN(wirev)) return;
+ let hw=(rr/act)*1000;
+ let pitch=(Math.PI*(yarn+wirev))/Math.sqrt(Math.pow(hw/zl,2)-1);
+ r.cells[3].querySelector('input').value=(pitch*1.05).toFixed(4);
+ });
+}
+
+const yarnEl=document.getElementById('yarn');
+function resetData(){ if(sel.value!=='') loadData(); }
+function filterList(){let t=search.value.toLowerCase(); [...sel.options].forEach((o,i)=>{if(i===0)return;o.hidden=!o.text.toLowerCase().includes(t);});}
+function clearAll(){wire.value='';mat.value='';cold.value='';td.value='';document.querySelector('#tbl tbody').innerHTML='';}
+function exportCSV(){
+ let csv='Zone,Length,Resistance,Pitch\n';
+ document.querySelectorAll('#tbl tbody tr').forEach(r=>{csv+=r.cells[0].innerText+','+r.cells[1].querySelector('input').value+','+r.cells[2].querySelector('input').value+','+r.cells[3].querySelector('input').value+'\n';});
+ let a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='Thermopads_Output.csv'; a.click();
+}
+
+let uploadedData=[];
+function adminLogin(){let pass=prompt('Enter Admin Password'); if(pass==='tpl123'){document.getElementById('adminPanel').style.display='block'; alert('Admin Access Granted');} else {alert('Wrong Password');}}
+function unlockYarn(){document.getElementById('yarn').readOnly=false;}
+function replaceJson(){let file=document.getElementById('excelUpload').files[0]; if(!file){alert('Select Excel'); return;} let reader=new FileReader(); reader.onload=function(e){let wb=XLSX.read(e.target.result,{type:'binary'}); let sheet=wb.Sheets[wb.SheetNames[0]]; uploadedData=XLSX.utils.sheet_to_json(sheet); alert('Excel Uploaded Successfully');}; reader.readAsBinaryString(file);}
+function generateHTML(){let html=document.documentElement.outerHTML; html=html.replace(/const conductorData=.*?;\nlet original/s,'const conductorData='+JSON.stringify(uploadedData)+';\nlet original'); let blob=new Blob([html],{type:'text/html'}); let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='Thermopads_Calculator_Operator.html'; a.click();}
+</script></body></html>
